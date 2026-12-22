@@ -135,10 +135,21 @@
       return b;
     }));
 
-    $('timeline').replaceChildren(...dates.map((key) => {
+    const nextDay = (key) => {
+      const [y, m, d] = key.split('-').map(Number);
+      const t = new Date(y, m - 1, d + 1);
+      return Store.dateKey(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    };
+    $('timeline').replaceChildren(...dates.flatMap((key, index) => {
       const section = el('section');
       section.id = 'day-' + key;
       const title = el('h2', key === today ? 'is-today' : '', dayLabel(key));
+      // 日付をタップすると、その日の予定を追加する
+      title.tabIndex = 0;
+      title.setAttribute('role', 'button');
+      title.setAttribute('aria-label', dayLabel(key) + ' に予定を追加');
+      title.onclick = () => openForm(null, key);
+      title.onkeydown = (e) => { if (e.key === 'Enter') openForm(null, key); };
       const list = el('ol');
       const wide = Store.allDayFor(items, key);
       const rows = Store.forDate(items, key);
@@ -154,7 +165,9 @@
       if (wide.length) section.append(allDayBar(wide));
       section.append(list);
       if (!rows.length && !wide.length) section.append(el('p', 'none', '予定なし'));
-      return section;
+      // 日付が飛んでいるときは「・・・」で示す
+      if (index > 0 && nextDay(dates[index - 1]) !== key) return [el('div', 'gap', '・・・'), section];
+      return [section];
     }));
 
     $('empty').hidden = dates.length > 0;
@@ -221,10 +234,10 @@
 
   const form = $('form');
 
-  function openForm(item) {
+  function openForm(item, date) {
     editingId = item ? item.id : null;
     form.reset();
-    const values = item || { date: active || todayKey() };
+    const values = item || { date: date || active || todayKey() };
     for (const name of ['date', 'endDate', 'start', 'end', 'title', 'place', 'url', 'note']) {
       form.elements[name].value = values[name] || '';
     }
