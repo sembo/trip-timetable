@@ -140,11 +140,26 @@ footer {
   border-top: 1px solid var(--line);
 }
 footer button { border: 0; }
-#today { justify-self: start; padding-left: 6px; font-weight: 600; letter-spacing: .08em; }
+#today {
+  justify-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+/* 青い点だけ。タップできる範囲は44pxの大きさを保つ */
+#today::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 #sync { justify-self: end; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
 #sync.busy svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-footer #add { display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; }
+footer #add { display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; background: none; color: var(--accent); }
 .actions button { border: 1px solid var(--line); border-radius: 999px; min-width: 96px; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
 li { cursor: pointer; }

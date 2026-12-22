@@ -1,6 +1,6 @@
 {
-  "name": "everyday",
-  "short_name": "everyday",
+  "name": "days",
+  "short_name": "days",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#151513",
