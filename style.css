@@ -159,7 +159,7 @@ dialog {
   border: 1px solid var(--line);
   border-radius: 16px;
 }
-dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog::backdrop { background: rgb(0 0 0 / .82); }
 dialog h2 { font-size: 21px; margin: 0 0 12px; }
 label { display: block; font-size: 16px; color: var(--sub); margin-bottom: 10px; }
 input, textarea {

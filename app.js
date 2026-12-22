@@ -398,7 +398,8 @@
       const merged = Store.mergeItems(items, data.items);
       Store.save(merged);
       items = merged;
-      const stale = data.items.some((i) => !('allDay' in i));
+      // 新しいApps Scriptなら、シートから読んだ行には必ず allDay がある。全件にないときだけ古い版とみなす。
+      const stale = data.items.length > 0 && data.items.every((i) => !('allDay' in i));
       setStatus(
         '同期しました（' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false }) + '）' +
           (stale ? '。ただしApps Scriptが古い版のため、終日の予定はシートに保存されません。最新の Code.gs を貼り付けて、新バージョンとして再デプロイしてください。' : ''),
