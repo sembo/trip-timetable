@@ -182,6 +182,22 @@
     document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
     active = null;
     updateActive();
+    tint();
+  }
+
+  // 強調色は画面上の位置で変える: 上のほうは淡い紫、下のほうは淡い青。
+  const HIGHLIGHTED = 'h2.is-today, #days button.is-today, li.now, li.next, li.nowline, button.pill, button.primary, label.check input';
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  function tint() {
+    const [top, bottom] = dark.matches ? [[268, 75, 80], [212, 85, 72]] : [[268, 60, 48], [212, 75, 42]];
+    const height = window.innerHeight;
+    document.querySelectorAll(HIGHLIGHTED).forEach((node) => {
+      const r = node.getBoundingClientRect();
+      if (!r.width && !r.height) return; // 表示されていない
+      const t = Math.min(1, Math.max(0, (r.top + r.height / 2) / height));
+      const [h, s, l] = top.map((v, i) => v + (bottom[i] - v) * t);
+      node.style.setProperty('--hl', 'hsl(' + h.toFixed(0) + ' ' + s.toFixed(0) + '% ' + l.toFixed(0) + '%)');
+    });
   }
 
   // 画面の上端にある日を、日付バーで強調する。
@@ -291,6 +307,7 @@
     $('form-title').textContent = item ? '予定を編集' : '予定を追加';
     $('delete').hidden = !item;
     $('form-dialog').showModal();
+    tint();
   }
 
   // 「終日」のときは、時刻の代わりに開始日と終了日を入力する。
@@ -410,6 +427,7 @@
     syncForm.elements.token.value = cfg ? cfg.token : '';
     $('sync-status').textContent = status || (cfg ? '' : '設定すると、予定がスプレッドシートに保存されます。手順は apps-script/README.md にあります。');
     $('sync-dialog').showModal();
+    tint();
   };
   $('sync-close').onclick = () => $('sync-dialog').close();
   syncForm.addEventListener('submit', async (e) => {
@@ -422,13 +440,14 @@
     if (await runSync()) $('sync-dialog').close();
   });
   window.addEventListener('online', scheduleSync);
+  window.addEventListener('resize', tint);
 
   $('today').onclick = () => goToToday(true);
   let ticking = false;
   window.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
-    requestAnimationFrame(() => { ticking = false; updateActive(); });
+    requestAnimationFrame(() => { ticking = false; updateActive(); tint(); });
   }, { passive: true });
 
   // 時間の経過・日付の変更・タイムゾーンの変更を反映する
