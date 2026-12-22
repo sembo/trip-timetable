@@ -1,0 +1,9 @@
+{
+  "name": "旅の予定",
+  "short_name": "旅の予定",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#fbfaf7",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

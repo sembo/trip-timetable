@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>旅の予定</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="旅の予定">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="view">
+    <header>
+      <div class="bar">
+        <button id="prev" aria-label="前の日">‹</button>
+        <h1 id="date"></h1>
+        <button id="next" aria-label="次の日">›</button>
+      </div>
+      <nav id="days"></nav>
+    </header>
+    <ol id="timeline"></ol>
+    <p id="empty" hidden></p>
+    <footer>
+      <button id="today">今日</button>
+      <button id="add" class="primary">＋ 追加</button>
+      <button id="sync">同期</button>
+    </footer>
+  </main>
+
+  <dialog id="form-dialog">
+    <form id="form" novalidate>
+      <h2 id="form-title"></h2>
+      <label>日付<input type="date" name="date" required></label>
+      <div class="times">
+        <label>開始<input type="time" name="start" step="300"></label>
+        <label>終了（任意）<input type="time" name="end" step="300"></label>
+      </div>
+      <button type="button" id="clear-time" class="small">時刻を消す</button>
+      <label>内容<input name="title" required placeholder="ディナー：鈴木さん" autocomplete="off"></label>
+      <label>場所<input name="place" placeholder="店名・住所" autocomplete="off"></label>
+      <label>地図・リンクのURL<input name="url" type="url" placeholder="https://maps.app.goo.gl/..." autocomplete="off"></label>
+      <label>メモ<textarea name="note" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" id="delete" class="danger">削除</button>
+        <button type="button" id="cancel">キャンセル</button>
+        <button type="submit" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="sync-dialog">
+    <form id="sync-form">
+      <h2>Googleスプレッドシートと同期</h2>
+      <label>ウェブアプリのURL<input name="url" type="url" required placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" autocapitalize="off"></label>
+      <label>TOKEN<input name="token" type="password" required autocomplete="off"></label>
+      <p class="hint" id="sync-status"></p>
+      <div class="actions">
+        <button type="button" id="sync-close">閉じる</button>
+        <button type="submit" class="primary">保存して同期</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
