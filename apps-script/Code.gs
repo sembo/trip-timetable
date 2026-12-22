@@ -2,8 +2,8 @@
 // アプリが全予定を POST し、ここでシートの内容とマージして、マージ結果を返す。
 
 const SHEET_NAME = '予定';
-const COLS = ['id', 'date', 'start', 'end', 'title', 'place', 'url', 'note', 'updatedAt', 'deleted'];
-const HEADERS = ['id', '日付', '開始', '終了', '内容', '場所', 'URL', 'メモ', '更新日時', '削除'];
+const COLS = ['id', 'date', 'start', 'end', 'title', 'place', 'url', 'note', 'updatedAt', 'deleted', 'endDate', 'allDay'];
+const HEADERS = ['id', '日付', '開始', '終了', '内容', '場所', 'URL', 'メモ', '更新日時', '削除', '終日の最終日', '終日'];
 
 function doGet() {
   return json({ ok: true, message: 'itinerary api' });
@@ -59,7 +59,7 @@ function getSheet() {
 // セルが日付/時刻として解釈されていても、アプリが使う文字列に直す。
 function text(value, col, tz) {
   if (value instanceof Date) {
-    if (col === 'date') return Utilities.formatDate(value, tz, 'yyyy-MM-dd');
+    if (col === 'date' || col === 'endDate') return Utilities.formatDate(value, tz, 'yyyy-MM-dd');
     if (col === 'start' || col === 'end') return Utilities.formatDate(value, tz, 'HH:mm');
     return value.toISOString();
   }
@@ -81,6 +81,7 @@ function readItems(sheet) {
     const item = {};
     COLS.forEach((col, i) => (item[col] = text(row[i], col, tz)));
     item.deleted = item.deleted.toUpperCase() === 'TRUE';
+    item.allDay = item.allDay.toUpperCase() === 'TRUE';
     // 手で追加された行には id と更新日時を補う
     if (!item.id) item.id = Utilities.getUuid();
     if (!item.updatedAt) item.updatedAt = now;
@@ -102,13 +103,14 @@ function merge(existing, incoming) {
 }
 
 function writeItems(sheet, items) {
-  items.sort((a, b) => (a.date + (a.start || a.end || '99:99')).localeCompare(b.date + (b.start || b.end || '99:99')));
+  items.sort((a, b) => (a.date + (a.start || (a.allDay ? '00:00' : a.end || '99:99'))).localeCompare(b.date + (b.start || (b.allDay ? '00:00' : b.end || '99:99'))));
   const width = COLS.length;
+  sheet.getRange(1, 1, 1, width).setValues([HEADERS]).setFontWeight('bold'); // 列を足した古いシートの見出しも更新する
   const old = Math.max(sheet.getLastRow() - 1, 0);
   const range = sheet.getRange(2, 1, Math.max(items.length, old, 1), width);
   range.clearContent();
   if (!items.length) return;
   const target = sheet.getRange(2, 1, items.length, width);
   target.setNumberFormat('@'); // 日付・時刻を自動変換させない
-  target.setValues(items.map((i) => COLS.map((c) => (c === 'deleted' ? (i.deleted ? 'TRUE' : '') : String(i[c] === undefined ? '' : i[c])))));
+  target.setValues(items.map((i) => COLS.map((c) => (c === 'deleted' || c === 'allDay' ? (i[c] ? 'TRUE' : '') : String(i[c] === undefined ? '' : i[c])))));
 }

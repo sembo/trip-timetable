@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { make, mergeItems, dates, forDate, status } = require('../store.js');
+const { make, mergeItems, dates, allDayFor, forDate, status } = require('../store.js');
 
 const add = (start, title, extra = {}) => ({ ...make({ date: '2026-11-22', start, title }), ...extra });
 
@@ -37,4 +37,15 @@ test('進行中と次の予定', () => {
   const rows = forDate(items, '2026-11-22');
   const st = status(rows, 14 * 60);
   assert.deepStrictEqual([[...st.current], st.next], [[0], 1]);
+});
+
+test('終日の予定: 期間の全日に出て、時刻の一覧には入らない', () => {
+  const trip = make({ date: '2026-12-30', endDate: '2026-01-02'.replace('2026', '2027'), allDay: true, title: '旅行', start: '09:00' });
+  const one = make({ date: '2026-12-31', allDay: true, endDate: '2026-12-31', title: '大晦日' });
+  assert.deepStrictEqual([trip.start, trip.endDate, one.endDate], ['', '2027-01-02', '']);
+  const items = [trip, one, add('10:00', '会議')];
+  assert.deepStrictEqual(dates(items), ['2026-11-22', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  assert.deepStrictEqual(allDayFor(items, '2026-12-31').map((i) => i.title), ['旅行', '大晦日']);
+  assert.deepStrictEqual(allDayFor(items, '2027-01-03'), []);
+  assert.strictEqual(forDate(items, '2026-12-30').length, 0);
 });

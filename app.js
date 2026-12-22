@@ -99,6 +99,23 @@
     return li;
   }
 
+  // 終日の予定は、日付見出しの下に角丸の帯で表示する。
+  function allDayBar(list) {
+    const bar = el('div', 'allday');
+    for (const item of list) {
+      const pill = el('button', 'pill');
+      pill.type = 'button';
+      pill.append(el('span', '', item.title));
+      if (item.endDate) {
+        const short = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8));
+        pill.append(el('span', 'range', short(item.date) + '–' + short(item.endDate)));
+      }
+      pill.onclick = () => openForm(item);
+      bar.append(pill);
+    }
+    return bar;
+  }
+
   function render() {
     const real = Store.dates(items);
     const today = todayKey();
@@ -123,6 +140,7 @@
       section.id = 'day-' + key;
       const title = el('h2', key === today ? 'is-today' : '', dayLabel(key));
       const list = el('ol');
+      const wide = Store.allDayFor(items, key);
       const rows = Store.forDate(items, key);
       const isToday = key === today;
       const st = isToday ? Store.status(rows, now) : { current: new Set(), next: -1 };
@@ -132,8 +150,10 @@
         cells.splice(at === -1 ? cells.length : at, 0, nowLine(now));
       }
       list.append(...cells);
-      section.append(title, list);
-      if (!rows.length) section.append(el('p', 'none', '予定なし'));
+      section.append(title);
+      if (wide.length) section.append(allDayBar(wide));
+      section.append(list);
+      if (!rows.length && !wide.length) section.append(el('p', 'none', '予定なし'));
       return section;
     }));
 
@@ -205,13 +225,30 @@
     editingId = item ? item.id : null;
     form.reset();
     const values = item || { date: active || todayKey() };
-    for (const name of ['date', 'start', 'end', 'title', 'place', 'url', 'note']) {
+    for (const name of ['date', 'endDate', 'start', 'end', 'title', 'place', 'url', 'note']) {
       form.elements[name].value = values[name] || '';
     }
+    form.elements.allDay.checked = Boolean(values.allDay);
+    syncAllDay();
     $('form-title').textContent = item ? '予定を編集' : '予定を追加';
     $('delete').hidden = !item;
     $('form-dialog').showModal();
   }
+
+  // 「終日」のときは、時刻の代わりに開始日と終了日を入力する。
+  function syncAllDay() {
+    const on = form.elements.allDay.checked;
+    $('end-date').hidden = !on;
+    $('time-fields').hidden = on;
+    $('clear-time').hidden = on;
+    $('date-label').textContent = on ? '開始日' : '日付';
+    if (on && !form.elements.endDate.value) form.elements.endDate.value = form.elements.date.value;
+  }
+  form.elements.allDay.addEventListener('change', syncAllDay);
+  form.elements.date.addEventListener('change', () => {
+    const end = form.elements.endDate;
+    if (form.elements.allDay.checked && end.value < form.elements.date.value) end.value = form.elements.date.value;
+  });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();

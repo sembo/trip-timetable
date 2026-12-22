@@ -6,6 +6,7 @@
   --line: #e4e1d9;
   --accent: #c2410c;
   --soft: #fdeee4;
+  --chip: #ecebe5;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -15,6 +16,7 @@
     --line: #2f2e2a;
     --accent: #fb8c4e;
     --soft: #33221a;
+    --chip: #2a2924;
   }
 }
 * { box-sizing: border-box; }
@@ -65,7 +67,7 @@ header {
 #days button.is-today[aria-current] { color: var(--accent); }
 #timeline > section:last-child { min-height: calc(100vh - var(--hh, 56px)); }
 section { scroll-margin-top: var(--hh, 56px); }
-h2 { margin: 0; padding: 20px 6px 6px; font-size: 13px; font-weight: 600; color: var(--sub); }
+h2 { margin: 0; padding: 18px 6px 6px; font-size: 17px; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
 h2.is-today { color: var(--accent); }
 ol { list-style: none; margin: 0; padding: 0; }
 .none { margin: 0; padding: 14px 6px; color: var(--sub); font-size: 14px; }
@@ -156,9 +158,28 @@ input, textarea {
 }
 input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-height: 44px; }
 textarea { resize: vertical; tab-size: 4; }
-.times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .times label { margin-bottom: 0; }
 button.small { font-size: 13px; color: var(--sub); padding: 4px 0; margin-bottom: 6px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .actions .danger { margin-right: auto; color: #dc2626; }
 .hint { font-size: 13px; color: var(--sub); margin: 0 0 8px; }
+
+.allday { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px 8px; }
+.pill {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 14px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--chip);
+  border-radius: 12px;
+}
+.pill .range { font-size: 12px; font-weight: 400; color: var(--sub); white-space: nowrap; }
+label.check { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--fg); margin-bottom: 12px; }
+label.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.times:has(#end-date[hidden]) { grid-template-columns: 1fr; }
+.actions button { min-width: 0; white-space: nowrap; padding: 8px 16px; }

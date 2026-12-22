@@ -27,8 +27,12 @@
   <dialog id="form-dialog">
     <form id="form" novalidate>
       <h2 id="form-title"></h2>
-      <label>日付<input type="date" name="date" required></label>
+      <label class="check"><input type="checkbox" name="allDay"> 終日</label>
       <div class="times">
+        <label><span id="date-label">日付</span><input type="date" name="date" required></label>
+        <label id="end-date" hidden>終了日<input type="date" name="endDate"></label>
+      </div>
+      <div class="times" id="time-fields">
         <label>開始<input type="time" name="start" step="300"></label>
         <label>終了（任意）<input type="time" name="end" step="300"></label>
       </div>

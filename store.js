@@ -1,7 +1,8 @@
 // 予定は1件 = 1レコード（スプレッドシートの1行に対応）。
 // 日付と時刻は現地時間の文字列のまま持ち、タイムゾーンの換算はしない。
 //   { id, date: 'YYYY-MM-DD', start: 'HH:MM' | '', end: 'HH:MM' | '',
-//     title, place, url, note, updatedAt, deleted }
+//     title, place, url, note, updatedAt, deleted,
+//     allDay: 終日の予定か, endDate: 終日の予定が複数日のときの最終日（1日だけなら ''） }
 (function (root) {
   'use strict';
 
@@ -28,6 +29,14 @@
       item.url = found[0];
       item.place = item.place.replace(found[0], '').trim();
     }
+    item.allDay = Boolean(values.allDay);
+    item.endDate = '';
+    if (item.allDay) {
+      item.start = '';
+      item.end = '';
+      const last = String(values.endDate || '').trim();
+      if (last > item.date) item.endDate = last;
+    }
     item.updatedAt = new Date().toISOString();
     item.deleted = false;
     return item;
@@ -43,12 +52,33 @@
     return [...byId.values()];
   }
 
-  const dates = (items) => [...new Set(items.filter((i) => !i.deleted).map((i) => i.date))].sort();
+  const lastDay = (i) => (i.allDay && i.endDate > i.date ? i.endDate : i.date);
+
+  // 予定のある日（複数日の終日予定は、その期間の全日を含む）
+  function dates(items) {
+    const set = new Set();
+    for (const i of items) {
+      if (i.deleted) continue;
+      const end = lastDay(i);
+      const [y, m, d] = i.date.split('-').map(Number);
+      for (let n = 0, day = new Date(y, m - 1, d); n < 366; n++, day.setDate(day.getDate() + 1)) {
+        const key = dateKey(day.getFullYear(), day.getMonth() + 1, day.getDate());
+        if (key > end) break;
+        set.add(key);
+      }
+    }
+    return [...set].sort();
+  }
+
+  // その日にかかっている終日の予定
+  function allDayFor(items, date) {
+    return items.filter((i) => !i.deleted && i.allDay && i.date <= date && date <= lastDay(i));
+  }
 
   // その日の予定を時刻順に。時刻のない予定は最後。
   function forDate(items, date) {
     return items
-      .filter((i) => !i.deleted && i.date === date)
+      .filter((i) => !i.deleted && !i.allDay && i.date === date)
       .map((i) => {
         const until = !i.start && Boolean(i.end); // 終了時刻だけ = 「〜18:00」
         return {
@@ -88,7 +118,7 @@
   const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
   const save = (items) => localStorage.setItem(KEY, JSON.stringify(items));
 
-  const api = { make, mergeItems, dates, forDate, status, dateKey, load, save };
+  const api = { make, mergeItems, dates, allDayFor, forDate, status, dateKey, load, save };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Store = api;
 })(this);
