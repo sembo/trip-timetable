@@ -56,3 +56,9 @@ test('古いApps Script（終日を知らない）の応答で、終日の設定
   const [item] = mergeItems(local, remote);
   assert.deepStrictEqual([item.allDay, item.endDate], [true, '2026-12-23']);
 });
+
+test('終了時刻のない予定は、次の予定が始まるまで進行中', () => {
+  const rows = forDate([add('09:00', 'a'), add('19:00', 'b')], '2026-11-22');
+  assert.deepStrictEqual([...status(rows, 18 * 60).current], [0]);
+  assert.deepStrictEqual([...status(rows, 19 * 60).current], [1]);
+});

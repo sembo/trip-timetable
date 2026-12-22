@@ -42,10 +42,13 @@
       div.append(link(url && isMap(url) ? url : search, item.place));
       out.push(div);
     }
-    if (url && !(item.place && isMap(url))) {
-      const div = el('div', 'detail');
-      div.append(link(url, isMap(url) ? '地図を開く ↗' : url.replace(/^https?:\/\//, '')));
-      out.push(div);
+    if (url) {
+      // URLは全体ではなく、サーバー名だけを角丸のボタンで見せる
+      let host = url;
+      try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { /* そのまま表示 */ }
+      const a = link(url, host);
+      a.className = 'urlbtn';
+      out.push(a);
     }
     if (item.note) {
       const div = el('div', 'detail note');
@@ -162,7 +165,8 @@
       const isToday = key === today;
       const st = isToday ? Store.status(rows, now) : { current: new Set(), next: -1 };
       const cells = rows.map((it, i) => row(it, i, st, now, isToday));
-      if (isToday) {
+      // 予定が進行中のあいだは現在時刻の線を出さず、その予定の座布団がゆっくり明滅する
+      if (isToday && st.current.size === 0) {
         const at = rows.findIndex((r) => r.start === null || r.start > now);
         cells.splice(at === -1 ? cells.length : at, 0, nowLine(now));
       }
@@ -177,27 +181,11 @@
     }));
 
     $('empty').hidden = dates.length > 0;
-    $('empty').textContent = '「＋ 追加」から予定を登録してください';
+    $('empty').textContent = '下の ＋ ボタンから予定を登録してください';
     document.querySelector('header').hidden = !dates.length;
     document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
     active = null;
     updateActive();
-    tint();
-  }
-
-  // 強調色は画面上の位置で変える: 上のほうは淡い紫、下のほうは淡い青。
-  const HIGHLIGHTED = 'h2.is-today, #days button.is-today, li.now, li.next, li.nowline, button.pill, button.primary, label.check input';
-  const dark = window.matchMedia('(prefers-color-scheme: dark)');
-  function tint() {
-    const [top, bottom] = dark.matches ? [[268, 75, 80], [212, 85, 72]] : [[268, 60, 48], [212, 75, 42]];
-    const height = window.innerHeight;
-    document.querySelectorAll(HIGHLIGHTED).forEach((node) => {
-      const r = node.getBoundingClientRect();
-      if (!r.width && !r.height) return; // 表示されていない
-      const t = Math.min(1, Math.max(0, (r.top + r.height / 2) / height));
-      const [h, s, l] = top.map((v, i) => v + (bottom[i] - v) * t);
-      node.style.setProperty('--hl', 'hsl(' + h.toFixed(0) + ' ' + s.toFixed(0) + '% ' + l.toFixed(0) + '%)');
-    });
   }
 
   // 画面の上端にある日を、日付バーで強調する。
@@ -227,13 +215,12 @@
     if (section) section.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
   }
 
-  // 旅行中は今日（現在時刻の位置）、旅行前は初日、旅行後は最終日へ。
+  // 今日が画面の一番上に来るようにスクロールする。旅行前は初日、旅行後は最終日へ。
   function goToToday(smooth) {
     if (!dates.length) return;
     const t = todayKey();
-    const line = dates.includes(t) && document.querySelector('.nowline');
-    if (line) line.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
-    else scrollToDay(t < dates[0] ? dates[0] : t > dates[dates.length - 1] ? dates[dates.length - 1] : dates.find((d) => d >= t), smooth);
+    const key = dates.includes(t) ? t : t < dates[0] ? dates[0] : t > dates[dates.length - 1] ? dates[dates.length - 1] : dates.find((d) => d >= t);
+    scrollToDay(key, smooth);
   }
 
   function show(key) {
@@ -294,7 +281,22 @@
   }
   buildTimeSelects();
 
+  // 場所の候補: 過去に入力した場所を、新しい順に重複なしで出す。
+  const placeUrls = new Map();
+  function fillPlaceChoices() {
+    placeUrls.clear();
+    const sorted = [...items].filter((i) => i.place).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+    for (const i of sorted) if (!placeUrls.has(i.place) || (!placeUrls.get(i.place) && i.url)) placeUrls.set(i.place, i.url || '');
+    $('places').replaceChildren(...[...placeUrls.keys()].map((p) => option(p, '')));
+  }
+  // 過去の場所を選んだら、そのときの地図URLも入れる（URL欄が空のとき）
+  form.elements.place.addEventListener('input', () => {
+    const url = placeUrls.get(form.elements.place.value);
+    if (url && !form.elements.url.value) form.elements.url.value = url;
+  });
+
   function openForm(item, date) {
+    fillPlaceChoices();
     editingId = item ? item.id : null;
     form.reset();
     const values = item || { date: date || active || todayKey() };
@@ -307,7 +309,6 @@
     $('form-title').textContent = item ? '予定を編集' : '予定を追加';
     $('delete').hidden = !item;
     $('form-dialog').showModal();
-    tint();
   }
 
   // 「終日」のときは、時刻の代わりに開始日と終了日を入力する。
@@ -382,6 +383,7 @@
       return false;
     }
     syncing = true;
+    $('sync').classList.add('busy');
     let ok = false;
     try {
       // Content-Type を text/plain にして、CORSの事前確認を避ける
@@ -408,6 +410,7 @@
       setStatus('同期できませんでした: ' + (e.message === 'Failed to fetch' ? '通信できません' : e.message), true);
     } finally {
       syncing = false;
+      $('sync').classList.remove('busy');
     }
     if (again) {
       again = false;
@@ -427,7 +430,6 @@
     syncForm.elements.token.value = cfg ? cfg.token : '';
     $('sync-status').textContent = status || (cfg ? '' : '設定すると、予定がスプレッドシートに保存されます。手順は apps-script/README.md にあります。');
     $('sync-dialog').showModal();
-    tint();
   };
   $('sync-close').onclick = () => $('sync-dialog').close();
   syncForm.addEventListener('submit', async (e) => {
@@ -440,14 +442,13 @@
     if (await runSync()) $('sync-dialog').close();
   });
   window.addEventListener('online', scheduleSync);
-  window.addEventListener('resize', tint);
 
   $('today').onclick = () => goToToday(true);
   let ticking = false;
   window.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
-    requestAnimationFrame(() => { ticking = false; updateActive(); tint(); });
+    requestAnimationFrame(() => { ticking = false; updateActive(); });
   }, { passive: true });
 
   // 時間の経過・日付の変更・タイムゾーンの変更を反映する
@@ -460,7 +461,10 @@
   });
 
   render();
+  // ブラウザが前回のスクロール位置に戻すのを止めて、開いたら今日を一番上に出す
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   goToToday(false);
+  window.addEventListener('load', () => requestAnimationFrame(() => goToToday(false)), { once: true });
   scheduleSync();
 
   // オフライン用のキャッシュは公開版（https）だけで使う。手元での確認では、古いファイルが残らないようにする。

@@ -106,9 +106,9 @@
       if (r.until) return;
       let end = r.end;
       if (end === null) {
-        // 終了時刻がなければ次の予定の開始まで（最長2時間）
+        // 終了時刻がなければ次の予定の開始まで（次がなければ2時間）
         const later = rows.find((o) => o.start !== null && o.start > r.start);
-        end = Math.min(later ? later.start : Infinity, r.start + 120);
+        end = later ? later.start : r.start + 120;
       } else if (end <= r.start) {
         end += 24 * 60;
       }
