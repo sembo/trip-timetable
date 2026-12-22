@@ -477,15 +477,29 @@
   // オフライン用のキャッシュは公開版（https）だけで使う。手元での確認では、古いファイルが残らないようにする。
   if ('serviceWorker' in navigator) {
     if (location.protocol === 'https:') {
-      // 新しい版のキャッシュ処理に切り替わったら、一度だけ読み込み直して、古いコードのまま動かないようにする
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let reloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || reloaded || document.querySelector('dialog[open]')) return;
-        reloaded = true;
+      // 新しい版のキャッシュ処理に切り替わったら読み込み直して、古いコードのまま動かないようにする。
+      // 入力中は待って、画面を閉じたときに読み込み直す。
+      let hadController = Boolean(navigator.serviceWorker.controller);
+      let stale = false;
+      const reloadIfStale = () => {
+        if (!stale || document.querySelector('dialog[open]')) return;
+        stale = false;
         location.reload();
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) stale = true;
+        hadController = true; // 初回の登録では読み込み直さない
+        reloadIfStale();
       });
-      navigator.serviceWorker.register('sw.js');
+      document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', reloadIfStale));
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        // ホーム画面のアプリは裏から戻っても読み込み直さないので、戻るたびに新しい版を確認する
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) return;
+          reloadIfStale();
+          reg.update().catch(() => {}); // オフラインのときは何もしない
+        });
+      });
     }
     else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
   }

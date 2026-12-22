@@ -1,5 +1,5 @@
 // オフラインでも開けるようにする。通信できるときは常に最新版を取得する。
-const CACHE = 'itinerary-v28';
+const CACHE = 'itinerary-v29';
 const FILES = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'manifest.webmanifest', 'icon.png', 'icon.svg', 'icon-192.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
