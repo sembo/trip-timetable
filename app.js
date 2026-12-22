@@ -23,8 +23,14 @@
 
   function link(href, label) {
     const a = el('a', '', label);
-    a.href = href;
-    a.target = '_blank';
+    // iPhoneのホーム画面から開いたアプリでは、普通のリンクはアプリ内ブラウザになるので、
+    // x-safari-https: でSafariに直接渡す（iOS 17以降）。
+    if (navigator.standalone && href.startsWith('https://')) {
+      a.href = 'x-safari-' + href;
+    } else {
+      a.href = href;
+      a.target = '_blank';
+    }
     a.rel = 'noopener';
     return a;
   }
