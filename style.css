@@ -151,8 +151,8 @@ footer button { border: 0; }
 /* 青い点だけ。タップできる範囲は44pxの大きさを保つ */
 #today::before {
   content: '';
-  width: 26px;
-  height: 26px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--accent);
 }

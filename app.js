@@ -402,7 +402,7 @@
       const stale = data.items.length > 0 && data.items.every((i) => !('allDay' in i));
       setStatus(
         '同期しました（' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false }) + '）' +
-          (stale ? '。ただしApps Scriptが古い版のため、終日の予定はシートに保存されません。最新の Code.gs を貼り付けて、新バージョンとして再デプロイしてください。' : ''),
+          (stale ? '。ただしApps Scriptが古い版のため、終日の予定はシートに保存されません。最新の Code.gs を貼り付けて、新バージョンとして再デプロイしてください。この端末の接続先は「…' + cfg.url.replace(/\/exec.*$/, '').slice(-8) + '」で終わるURLです。別の端末で動いているURLと同じか確認してください。' : ''),
         stale
       );
       render();
@@ -470,7 +470,17 @@
 
   // オフライン用のキャッシュは公開版（https）だけで使う。手元での確認では、古いファイルが残らないようにする。
   if ('serviceWorker' in navigator) {
-    if (location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+    if (location.protocol === 'https:') {
+      // 新しい版のキャッシュ処理に切り替わったら、一度だけ読み込み直して、古いコードのまま動かないようにする
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded || document.querySelector('dialog[open]')) return;
+        reloaded = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('sw.js');
+    }
     else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
   }
 })();
