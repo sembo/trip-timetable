@@ -49,3 +49,10 @@ test('終日の予定: 期間の全日に出て、時刻の一覧には入らな
   assert.deepStrictEqual(allDayFor(items, '2027-01-03'), []);
   assert.strictEqual(forDate(items, '2026-12-30').length, 0);
 });
+
+test('古いApps Script（終日を知らない）の応答で、終日の設定が消えない', () => {
+  const local = [{ id: 'a', title: 'x', allDay: true, endDate: '2026-12-23', updatedAt: '2026-01-01T00:00:00.000Z', deleted: false }];
+  const remote = [{ id: 'a', title: 'x', updatedAt: '2026-01-01T00:00:00.000Z', deleted: false }];
+  const [item] = mergeItems(local, remote);
+  assert.deepStrictEqual([item.allDay, item.endDate], [true, '2026-12-23']);
+});

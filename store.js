@@ -45,8 +45,10 @@
   // 同期用: id ごとに updatedAt の新しい方を残す。同時刻なら remote（シート側）を優先する。
   function mergeItems(local, remote) {
     const byId = new Map(local.map((i) => [i.id, i]));
-    for (const r of remote) {
+    for (let r of remote) {
       const l = byId.get(r.id);
+      // 古いApps Scriptは終日の項目を知らず返してこない。端末側の値を消さないようにする。
+      if (l && !('allDay' in r)) r = { ...r, allDay: l.allDay, endDate: l.endDate };
       if (!l || l.updatedAt <= r.updatedAt) byId.set(r.id, r);
     }
     return [...byId.values()];

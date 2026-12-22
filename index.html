@@ -33,8 +33,8 @@
         <label id="end-date" hidden>終了日<input type="date" name="endDate"></label>
       </div>
       <div class="times" id="time-fields">
-        <label>開始<input type="time" name="start" step="300"></label>
-        <label>終了（任意）<input type="time" name="end" step="300"></label>
+        <label>開始<span class="tsel" data-for="start"></span><input type="hidden" name="start"></label>
+        <label>終了（任意）<span class="tsel" data-for="end"></span><input type="hidden" name="end"></label>
       </div>
       <button type="button" id="clear-time" class="small">時刻を消す</button>
       <label>内容<input name="title" required placeholder="予定の内容" autocomplete="off"></label>

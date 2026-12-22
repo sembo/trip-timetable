@@ -135,6 +135,12 @@
       return b;
     }));
 
+    const gapMark = () => {
+      const g = el('div', 'gap');
+      g.append(el('span', '', '・・・'));
+      g.setAttribute('aria-label', '日付が飛んでいます');
+      return g;
+    };
     const nextDay = (key) => {
       const [y, m, d] = key.split('-').map(Number);
       const t = new Date(y, m - 1, d + 1);
@@ -166,7 +172,7 @@
       section.append(list);
       if (!rows.length && !wide.length) section.append(el('p', 'none', '予定なし'));
       // 日付が飛んでいるときは「・・・」で示す
-      if (index > 0 && nextDay(dates[index - 1]) !== key) return [el('div', 'gap', '・・・'), section];
+      if (index > 0 && nextDay(dates[index - 1]) !== key) return [gapMark(), section];
       return [section];
     }));
 
@@ -234,6 +240,44 @@
 
   const form = $('form');
 
+  // 時刻は端末の設定に関わらず24時間式で入力する（時と分のプルダウン、分は5分刻み）。
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function option(value, label) {
+    const o = el('option', '', label);
+    o.value = value;
+    return o;
+  }
+  function buildTimeSelects() {
+    document.querySelectorAll('.tsel').forEach((box) => {
+      const hidden = form.elements[box.dataset.for];
+      const hour = el('select');
+      const min = el('select');
+      hour.setAttribute('aria-label', '時');
+      min.setAttribute('aria-label', '分');
+      hour.append(option('', '--'), ...Array.from({ length: 24 }, (_, h) => option(pad2(h), pad2(h))));
+      min.append(option('', '--'), ...Array.from({ length: 12 }, (_, i) => option(pad2(i * 5), pad2(i * 5))));
+      const update = () => {
+        if (!hour.value) hidden.value = '';
+        else hidden.value = hour.value + ':' + (min.value || '00');
+        if (hour.value && !min.value) min.value = '00';
+      };
+      hour.onchange = update;
+      min.onchange = update;
+      box.append(hour, el('span', 'colon', ':'), min);
+      box._set = (value) => {
+        const [h, m] = value ? value.split(':') : ['', ''];
+        hour.value = h || '';
+        // 5分刻みにない時刻（シートで直接入力した場合など）も消さずに選択肢へ足す
+        if (m && ![...min.options].some((o) => o.value === m)) min.append(option(m, m));
+        min.value = m || '';
+      };
+    });
+  }
+  function syncTimes() {
+    document.querySelectorAll('.tsel').forEach((box) => box._set(form.elements[box.dataset.for].value));
+  }
+  buildTimeSelects();
+
   function openForm(item, date) {
     editingId = item ? item.id : null;
     form.reset();
@@ -241,6 +285,7 @@
     for (const name of ['date', 'endDate', 'start', 'end', 'title', 'place', 'url', 'note']) {
       form.elements[name].value = values[name] || '';
     }
+    syncTimes();
     form.elements.allDay.checked = Boolean(values.allDay);
     syncAllDay();
     $('form-title').textContent = item ? '予定を編集' : '予定を追加';
@@ -292,6 +337,7 @@
   $('clear-time').onclick = () => {
     form.elements.start.value = '';
     form.elements.end.value = '';
+    syncTimes();
   };
   $('add').onclick = () => openForm(null);
 
@@ -333,7 +379,12 @@
       const merged = Store.mergeItems(items, data.items);
       Store.save(merged);
       items = merged;
-      setStatus('同期しました（' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + '）');
+      const stale = data.items.some((i) => !('allDay' in i));
+      setStatus(
+        '同期しました（' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false }) + '）' +
+          (stale ? '。ただしApps Scriptが古い版のため、終日の予定はシートに保存されません。最新の Code.gs を貼り付けて、新バージョンとして再デプロイしてください。' : ''),
+        stale
+      );
       render();
       ok = true;
     } catch (e) {

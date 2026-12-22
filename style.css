@@ -76,7 +76,6 @@ li {
   grid-template-columns: 4.2em 1fr;
   gap: 12px;
   padding: 14px 6px;
-  border-bottom: 1px solid var(--line);
 }
 .time {
   display: flex;
@@ -185,4 +184,23 @@ label.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--ac
 .actions button { min-width: 0; white-space: nowrap; padding: 8px 16px; }
 
 h2 { cursor: pointer; }
-.gap { text-align: center; color: var(--sub); letter-spacing: .3em; padding: 18px 0 0; }
+.gap { display: flex; justify-content: center; color: var(--sub); padding: 8px 0 6px; border-top: 1px solid var(--line); }
+.gap span { writing-mode: vertical-rl; letter-spacing: -.3em; line-height: 1; }
+
+#timeline > section:not(:first-child) { border-top: 1px solid var(--line); }
+
+.tsel { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.tsel select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 19px;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 8px;
+}
+.tsel select option { color: #000; }
+.colon { color: var(--sub); }
