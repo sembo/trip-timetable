@@ -380,5 +380,9 @@
   goToToday(false);
   scheduleSync();
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  // オフライン用のキャッシュは公開版（https）だけで使う。手元での確認では、古いファイルが残らないようにする。
+  if ('serviceWorker' in navigator) {
+    if (location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+    else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+  }
 })();
