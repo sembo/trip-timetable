@@ -7,21 +7,11 @@
   let items = Store.load();
   let dates = [];
   let editingId = null;
-  let selected = null; // 表示中の日付キー
-  let followToday = true;
+  let active = null; // いま画面の上にある日（上の日付バーで強調する）
 
   function todayKey() {
     const n = new Date();
     return Store.dateKey(n.getFullYear(), n.getMonth() + 1, n.getDate());
-  }
-
-  // 旅行中は今日、旅行前は初日、旅行後は最終日を開く。
-  function defaultKey() {
-    const t = todayKey();
-    if (!dates.length) return t;
-    if (t < dates[0]) return dates[0];
-    if (t > dates[dates.length - 1]) return dates[dates.length - 1];
-    return t;
   }
 
   function el(tag, cls, content) {
@@ -69,75 +59,131 @@
 
   const clock = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 
+  const dayLabel = (key) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return m + '/' + d + '（' + WEEK[new Date(y, m - 1, d).getDay()] + '）';
+  };
+
+  function row(it, i, st, now, isToday) {
+    const li = el('li');
+    const time = el('div', 'time');
+    if (it.start !== null) {
+      time.append(el('span', '', (it.until ? '〜' : '') + clock(it.start)));
+      if (it.end !== null) time.append(el('span', 'end', '〜' + clock(it.end)));
+    }
+    const body = el('div', 'body');
+    body.append(el('div', 'title', it.item.title), ...details(it.item));
+    li.tabIndex = 0;
+    li.onclick = (e) => { if (!e.target.closest('a')) openForm(it.item); };
+    li.onkeydown = (e) => { if (e.key === 'Enter' && e.target === li) openForm(it.item); };
+    if (st.current.has(i)) {
+      li.classList.add('now');
+      body.prepend(el('span', 'badge', 'いま'));
+    } else if (i === st.next) {
+      li.classList.add('next');
+      const wait = it.start - now;
+      const h = Math.floor(wait / 60);
+      body.prepend(el('span', 'badge', '次 · あと' + (h ? h + '時間' : '') + (wait % 60) + '分'));
+    } else if (isToday && it.start !== null && it.start <= now) {
+      li.classList.add('past');
+    }
+    li.append(time, body);
+    return li;
+  }
+
+  // 今の時刻を、予定と同じ時刻の列に揃えて、細い線とともに表示する。
+  function nowLine(now) {
+    const li = el('li', 'nowline');
+    li.setAttribute('aria-label', '現在時刻');
+    li.append(el('div', 'time', clock(now)), el('div', 'rule'));
+    return li;
+  }
+
   function render() {
-    dates = Store.dates(items);
-    if (followToday || !selected) selected = defaultKey();
+    const real = Store.dates(items);
+    const today = todayKey();
+    // 旅の途中で予定のない今日も、現在時刻を出すために表示する
+    dates = real.length && today > real[0] && today < real[real.length - 1] && !real.includes(today)
+      ? [...real, today].sort()
+      : real;
 
-    const [y, m, d] = selected.split('-').map(Number);
-    $('date').textContent = m + '/' + d + '（' + WEEK[new Date(y, m - 1, d).getDay()] + '）';
-    const isToday = selected === todayKey();
-    $('date').classList.toggle('is-today', isToday);
-
-    const nav = $('days');
-    nav.replaceChildren(...dates.map((key) => {
-      const [, month, day] = key.split('-').map(Number);
-      const b = el('button', '', month + '/' + day);
-      if (key === selected) b.setAttribute('aria-current', 'date');
-      if (key === todayKey()) b.classList.add('is-today');
-      b.onclick = () => show(key);
-      return b;
-    }));
-    const active = nav.querySelector('[aria-current]');
-    if (active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.clientWidth) / 2;
-
-    const rows = Store.forDate(items, selected);
     const n = new Date();
     const now = n.getHours() * 60 + n.getMinutes();
-    const st = isToday ? Store.status(rows, now) : { current: new Set(), next: -1 };
 
-    $('timeline').replaceChildren(...rows.map((it, i) => {
-      const li = el('li');
-      const time = el('div', 'time');
-      if (it.start !== null) {
-        time.append(el('span', '', (it.until ? '〜' : '') + clock(it.start)));
-        if (it.end !== null) time.append(el('span', 'end', '〜' + clock(it.end)));
-      }
-      const body = el('div', 'body');
-      body.append(el('div', 'title', it.item.title), ...details(it.item));
-      li.tabIndex = 0;
-      li.onclick = (e) => { if (!e.target.closest('a')) openForm(it.item); };
-      li.onkeydown = (e) => { if (e.key === 'Enter' && e.target === li) openForm(it.item); };
-      if (st.current.has(i)) {
-        li.classList.add('now');
-        body.prepend(el('span', 'badge', 'いま'));
-      } else if (i === st.next) {
-        li.classList.add('next');
-        const wait = it.start - now;
-        const h = Math.floor(wait / 60);
-        body.prepend(el('span', 'badge', '次 · あと' + (h ? h + '時間' : '') + (wait % 60) + '分'));
-      } else if (isToday && it.start !== null && it.start <= now) {
-        li.classList.add('past');
-      }
-      li.append(time, body);
-      return li;
+    $('days').replaceChildren(...dates.map((key) => {
+      const b = el('button', '', dayLabel(key));
+      b.dataset.key = key;
+      if (key === today) b.classList.add('is-today');
+      b.onclick = () => scrollToDay(key, true);
+      return b;
     }));
 
-    $('empty').hidden = rows.length > 0;
-    $('empty').textContent = dates.length ? 'この日の予定はありません' : '「＋ 追加」から予定を登録してください';
+    $('timeline').replaceChildren(...dates.map((key) => {
+      const section = el('section');
+      section.id = 'day-' + key;
+      const title = el('h2', key === today ? 'is-today' : '', dayLabel(key));
+      const list = el('ol');
+      const rows = Store.forDate(items, key);
+      const isToday = key === today;
+      const st = isToday ? Store.status(rows, now) : { current: new Set(), next: -1 };
+      const cells = rows.map((it, i) => row(it, i, st, now, isToday));
+      if (isToday) {
+        const at = rows.findIndex((r) => r.start === null || r.start > now);
+        cells.splice(at === -1 ? cells.length : at, 0, nowLine(now));
+      }
+      list.append(...cells);
+      section.append(title, list);
+      if (!rows.length) section.append(el('p', 'none', '予定なし'));
+      return section;
+    }));
+
+    $('empty').hidden = dates.length > 0;
+    $('empty').textContent = '「＋ 追加」から予定を登録してください';
+    document.querySelector('header').hidden = !dates.length;
+    document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+    active = null;
+    updateActive();
+  }
+
+  // 画面の上端にある日を、日付バーで強調する。
+  function updateActive() {
+    // 画面の上から3割あたりに来ている日を「いまの日」とする
+    const head = document.querySelector('header').offsetHeight;
+    const top = head + (window.innerHeight - head) * 0.3;
+    let key = dates[0] || null;
+    for (const d of dates) {
+      if ($('day-' + d).getBoundingClientRect().top <= top) key = d;
+    }
+    if (key === active) return;
+    active = key;
+    for (const b of $('days').children) {
+      if (b.dataset.key === key) {
+        b.setAttribute('aria-current', 'date');
+        const nav = $('days');
+        nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.clientWidth) / 2, behavior: 'smooth' });
+      } else {
+        b.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  function scrollToDay(key, smooth) {
+    const section = $('day-' + key);
+    if (section) section.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  // 旅行中は今日（現在時刻の位置）、旅行前は初日、旅行後は最終日へ。
+  function goToToday(smooth) {
+    if (!dates.length) return;
+    const t = todayKey();
+    const line = dates.includes(t) && document.querySelector('.nowline');
+    if (line) line.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+    else scrollToDay(t < dates[0] ? dates[0] : t > dates[dates.length - 1] ? dates[dates.length - 1] : dates.find((d) => d >= t), smooth);
   }
 
   function show(key) {
-    selected = key;
-    followToday = key === todayKey();
     render();
-    window.scrollTo(0, 0);
-  }
-
-  // 前後の日へ。予定のない今日も飛ばさない。
-  function step(dir) {
-    const keys = [...new Set([...dates, selected])].sort();
-    const k = keys[keys.indexOf(selected) + dir];
-    if (k) show(k);
+    scrollToDay(key, true);
   }
 
   // 保存に失敗したら画面の状態を変えずに知らせる。
@@ -158,7 +204,7 @@
   function openForm(item) {
     editingId = item ? item.id : null;
     form.reset();
-    const values = item || { date: selected };
+    const values = item || { date: active || todayKey() };
     for (const name of ['date', 'start', 'end', 'title', 'place', 'url', 'note']) {
       form.elements[name].value = values[name] || '';
     }
@@ -276,21 +322,13 @@
   });
   window.addEventListener('online', scheduleSync);
 
-  $('prev').onclick = () => step(-1);
-  $('next').onclick = () => step(1);
-  $('today').onclick = () => show(todayKey());
-
-  let touch = null;
-  $('timeline').addEventListener('touchstart', (e) => {
-    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  $('today').onclick = () => goToToday(true);
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { ticking = false; updateActive(); });
   }, { passive: true });
-  $('timeline').addEventListener('touchend', (e) => {
-    if (!touch) return;
-    const dx = e.changedTouches[0].clientX - touch.x;
-    const dy = e.changedTouches[0].clientY - touch.y;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
-    touch = null;
-  });
 
   // 時間の経過・日付の変更・タイムゾーンの変更を反映する
   setInterval(render, 30000);
@@ -302,6 +340,7 @@
   });
 
   render();
+  goToToday(false);
   scheduleSync();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
