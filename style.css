@@ -82,6 +82,8 @@ li {
   font-variant-numeric: tabular-nums;
 }
 .end { font-weight: 400; font-size: 16px; color: var(--sub); }
+/* 時刻を決めていない予定の「未定」。角丸の座布団を敷く */
+.tbd { align-self: flex-end; margin-top: 2px; padding: 2px 10px; font-size: 15px; line-height: 1.5; color: var(--sub); background: color-mix(in srgb, var(--fg) 12%, var(--bg)); border-radius: 999px; }
 .body { position: relative; min-width: 0; overflow-wrap: anywhere; }
 .title { font-weight: 500; }
 .detail { font-size: 17px; color: var(--sub); }

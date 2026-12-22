@@ -79,6 +79,8 @@
     if (it.start !== null) {
       time.append(el('span', '', (it.until ? '〜' : '') + clock(it.start)));
       if (it.end !== null) time.append(el('span', 'end', '〜' + clock(it.end)));
+    } else {
+      time.append(el('span', 'tbd', '未定'));
     }
     const body = el('div', 'body');
     body.append(el('div', 'title', it.item.title), ...details(it.item));
